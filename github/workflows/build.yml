@@ -1,0 +1,44 @@
+name: Build RAZZ APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  DIR: .
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack project zip if present
+        run: |
+          if [ -f RAZZ-project.zip ]; then
+            mkdir -p proj
+            unzip -oq RAZZ-project.zip -d proj
+            echo "DIR=proj" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build release APK
+        working-directory: ${{ env.DIR }}
+        run: gradle assembleRelease --no-daemon
+      - name: Rename APK
+        run: cp "${{ env.DIR }}/app/build/outputs/apk/release/app-release.apk" RAZZ.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAZZ-apk
+          path: RAZZ.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: RAZZ build ${{ github.run_number }}
+          files: RAZZ.apk
